@@ -21,6 +21,7 @@ type Row = {
   signed_at: string | null
   collect_payment?: boolean | null
   collect_percent?: number | null
+  collect_custom_cents?: number | null
   paid_at?: string | null
   paid_cents?: number | null
   cash_payment?: boolean | null
@@ -55,7 +56,8 @@ export async function GET(request: NextRequest) {
 
   const query = (cols: string) => owner.supabase.from('invoices').select(`${cols}, ${LINES}`).neq('status', 'draft').order('issue_date').order('number')
   let data: unknown[] | null = null
-  const full = await query(FULL)
+  const newest = await query(`${FULL}, collect_custom_cents`)
+  const full = newest.error ? await query(FULL) : newest
   if (!full.error) data = full.data as unknown[]
   else {
     // Older database (some newer columns missing): fall back to the basic columns.
@@ -77,7 +79,7 @@ export async function GET(request: NextRequest) {
     const t = breakdownFromRows(r.invoice_lines ?? [], r.discount_cents, r.apply_tax, Number(r.tax_rate))
     const deposit = r.collect_payment && r.paid_at ? Number(r.paid_cents) || 0 : 0
     const paidOnline = deposit + (requestedPaid.get(r.id) ?? 0)
-    const payment = r.cash_payment ? 'Cash' : r.collect_payment ? (Number(r.collect_percent) === 100 ? 'Online, 100%' : 'Online, 50% deposit') : ''
+    const payment = r.cash_payment ? 'Cash' : r.collect_payment ? (Number(r.collect_custom_cents) > 0 ? 'Online, custom amount' : Number(r.collect_percent) === 100 ? 'Online, 100%' : 'Online, 50% deposit') : ''
     const status = r.deleted_at ? 'Deleted' : r.signed_at ? 'Signed' : 'Sent'
     out.push(
       [

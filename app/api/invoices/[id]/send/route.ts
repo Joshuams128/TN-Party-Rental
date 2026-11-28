@@ -7,7 +7,7 @@ import { invoiceEmailHtml, invoiceEmailText, invoiceSubject } from '@/lib/invoic
 import { newSignToken, requestOrigin, signUrl } from '@/lib/signing'
 import { EMAIL_RE, emailRoute, friendlySendError } from '@/lib/sender'
 import { termsPlaceholders } from '@/lib/terms'
-import { upfrontCents } from '@/lib/payment'
+import { isCustomUpfront, upfrontAmountCents } from '@/lib/payment'
 import { createPaymentLink, squareConfigured } from '@/lib/square'
 import { adminConfigured } from '@/lib/supabase/admin'
 
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (!squareConfigured() || !adminConfigured()) {
       return fail('Online payments aren’t set up yet. Add the Square keys and the Supabase service key in Vercel (see the setup notes), or untick “Collect payment online”.', 503)
     }
-    const amount = upfrontCents(doc.totals.total, doc.collect_percent)
+    const amount = upfrontAmountCents(doc)
     if (amount < 100) return fail('The online payment would be under $1.00. Untick “Collect payment online” or check the invoice total.')
     try {
       const pay = await createPaymentLink({
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         invoiceNumber: doc.number,
         buyerEmail: to,
         redirectUrl: `${link}?paid=1`,
-        title: doc.collect_percent === 100 ? `Full payment - Invoice #${doc.number}` : undefined,
+        title: isCustomUpfront(doc) ? `Payment - Invoice #${doc.number}` : doc.collect_percent === 100 ? `Full payment - Invoice #${doc.number}` : undefined,
       })
       const { error: payErr } = await owner.supabase
         .from('invoices')
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return fail(`Couldn’t create the Square payment link (${e instanceof Error ? e.message : 'unknown error'}). Nothing was sent.`, 502)
     }
   } else if (doc.collect_payment && doc.paid_at && doc.pay_amount_cents <= 0) {
-    doc.pay_amount_cents = upfrontCents(doc.totals.total, doc.collect_percent)
+    doc.pay_amount_cents = upfrontAmountCents(doc)
   }
   // Optional online security deposit: its own Square checkout (not mixed into the invoice payment), so a refund later is
   // a clean full refund of that one payment. Created now so the amount is fixed.

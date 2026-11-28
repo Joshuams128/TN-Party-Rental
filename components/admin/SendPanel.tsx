@@ -16,7 +16,7 @@ type Props = {
   from: string
   replyTo: string
   problems: string[] // reasons sending is blocked
-  deposit?: { amount: string; paid: boolean; paidOn?: string; full?: boolean } // set when this invoice collects payment online (full = 100%)
+  deposit?: { amount: string; paid: boolean; paidOn?: string; full?: boolean; custom?: boolean } // set when this invoice collects payment online (full = 100%)
   outdatedLink?: boolean // the invoice was edited after it was sent: its payment link is for an older amount
   statusLabel?: string // e.g. "Deposit paid & signed"
   // The refundable security deposit, when the invoice has one.
@@ -107,7 +107,7 @@ export default function SendPanel({ invoiceId, number, status, signedBy, signedO
 
       {deposit && (alreadySent || signed) && deposit.paid && (
         <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">
-          {deposit.full ? 'Payment in full of' : 'Deposit of'} {deposit.amount} paid through Square{deposit.paidOn ? ` on ${deposit.paidOn.replace(/\.$/, '')}` : ''}.
+          {deposit.custom ? 'Payment of' : deposit.full ? 'Payment in full of' : 'Deposit of'} {deposit.amount} paid through Square{deposit.paidOn ? ` on ${deposit.paidOn.replace(/\.$/, '')}` : ''}.
         </p>
       )}
 

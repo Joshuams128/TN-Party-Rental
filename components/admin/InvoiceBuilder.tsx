@@ -70,6 +70,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
   const ownerSigTouched = useRef(initial.fields.owner_signature)
   const collectTouched = useRef(initial.fields.collect_payment)
   const percentTouched = useRef(initial.fields.collect_percent !== 50) // the column comes from a newer database update
+  const customTouched = useRef(initial.fields.collect_is_custom || !!initial.fields.collect_rest_note) // custom amount columns are newer too
   const cashTouched = useRef(initial.fields.cash_payment) // same idea: only written once cash is chosen
   const securityTouched = useRef(initial.fields.security_deposit_cents > 0)
   const securityOnlineTouched = useRef(initial.fields.security_online) // only written once 'pay online' is chosen
@@ -131,6 +132,13 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
       // Only written once used, so databases without the deposit update keep saving normal invoices.
       ...(collectTouched.current ? { collect_payment: f.collect_payment } : {}),
       ...(percentTouched.current ? { collect_percent: f.collect_percent } : {}),
+      // A custom amount to pay online now (the rest is paid another way). Only written once the owner has used it.
+      ...(customTouched.current
+        ? {
+            collect_custom_cents: f.collect_is_custom ? parseMoneyToCents(f.collect_custom) || null : null,
+            collect_rest_note: f.collect_is_custom ? f.collect_rest_note.trim().slice(0, 100) : '',
+          }
+        : {}),
       ...(cashTouched.current ? { cash_payment: f.cash_payment } : {}),
       ...(securityTouched.current ? { security_deposit_cents: f.security_deposit_cents } : {}),
       ...(securityOnlineTouched.current ? { security_online: f.security_online && f.security_deposit_cents > 0 } : {}),
@@ -808,10 +816,11 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                   <input
                     type="radio"
                     name="collectPercent"
-                    checked={fields.collect_percent === 50}
+                    checked={!fields.collect_is_custom && fields.collect_percent === 50}
                     onChange={() => {
                       percentTouched.current = true
-                      setField('collect_percent', 50)
+                      customTouched.current = customTouched.current || false
+                      setFields((f) => ({ ...f, collect_percent: 50, collect_is_custom: false }))
                     }}
                     className="h-5 w-5 accent-[#D4AF37]"
                   />
@@ -824,10 +833,10 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                   <input
                     type="radio"
                     name="collectPercent"
-                    checked={fields.collect_percent === 100}
+                    checked={!fields.collect_is_custom && fields.collect_percent === 100}
                     onChange={() => {
                       percentTouched.current = true
-                      setField('collect_percent', 100)
+                      setFields((f) => ({ ...f, collect_percent: 100, collect_is_custom: false }))
                     }}
                     className="h-5 w-5 accent-[#D4AF37]"
                   />
@@ -836,6 +845,65 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                     <span className="block text-xs text-gray-400">Nothing left to pay afterwards.</span>
                   </span>
                 </label>
+                <div className="space-y-2">
+                  <label className="flex min-h-[44px] items-center gap-3 text-sm">
+                    <input
+                      type="radio"
+                      name="collectPercent"
+                      checked={fields.collect_is_custom}
+                      onChange={() => {
+                        customTouched.current = true
+                        setFields((f) => ({ ...f, collect_is_custom: true }))
+                      }}
+                      className="h-5 w-5 accent-[#D4AF37]"
+                    />
+                    <span>
+                      Custom amount now
+                      <span className="block text-xs text-gray-400">The rest is paid another way (e-Transfer, cash, a membership...).</span>
+                    </span>
+                  </label>
+                  {fields.collect_is_custom && (
+                    <div className="ml-8 space-y-2 rounded-lg border border-gray-800 p-3">
+                      <label className="block text-xs text-gray-400">
+                        Customer pays online now
+                        <span className="relative block">
+                          <span className="pointer-events-none absolute left-3 top-1/2 mt-0.5 -translate-y-1/2 text-gray-400">$</span>
+                          <input
+                            inputMode="decimal"
+                            value={fields.collect_custom}
+                            onChange={(e) => {
+                              customTouched.current = true
+                              setField('collect_custom', e.target.value)
+                            }}
+                            placeholder="0.00"
+                            aria-label="Custom amount to pay online now"
+                            className={`${input} pl-6 text-right sm:w-48`}
+                          />
+                        </span>
+                      </label>
+                      {(() => {
+                        const cents = parseMoneyToCents(fields.collect_custom) ?? 0
+                        if (cents < 100) return <p className="text-xs text-amber-300">Enter at least $1.00.</p>
+                        if (cents >= totals.total) return <p className="text-xs text-amber-300">That is the whole invoice ({formatMoney(totals.total)}). Choose “100% in full” instead.</p>
+                        return <p className="text-xs text-gray-400">Remaining after that: <strong>{formatMoney(totals.total - cents)}</strong></p>
+                      })()}
+                      <label className="block text-xs text-gray-400">
+                        How will the rest be paid? <span className="text-gray-500">(shown on the invoice)</span>
+                        <input
+                          value={fields.collect_rest_note}
+                          maxLength={100}
+                          onChange={(e) => {
+                            customTouched.current = true
+                            setField('collect_rest_note', e.target.value)
+                          }}
+                          placeholder="e.g. Membership with ABC Co., e-Transfer, cash"
+                          aria-label="How the rest will be paid"
+                          className={input}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
             <label className="flex min-h-[44px] items-start gap-3 py-2 text-sm">

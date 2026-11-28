@@ -32,7 +32,10 @@ export async function recordPaymentForOrder(orderId: string): Promise<PaymentSta
       .select('id')
     if (updated && updated.length > 0) {
       const { data: pct } = await db.from('invoices').select('collect_percent').eq('id', dep.id).maybeSingle()
-      await notifyOwner(db, dep.number, dep.customer_name, cents, Number(pct?.collect_percent) === 100 ? 'Full payment' : 'Deposit')
+      // The custom-amount column comes from a newer database update, so it is read separately and may not exist yet.
+      const { data: cust } = await db.from('invoices').select('collect_custom_cents').eq('id', dep.id).maybeSingle()
+      const custom = Number(cust?.collect_custom_cents) > 0
+      await notifyOwner(db, dep.number, dep.customer_name, cents, custom ? 'Payment' : Number(pct?.collect_percent) === 100 ? 'Full payment' : 'Deposit')
     }
     return 'paid'
   }

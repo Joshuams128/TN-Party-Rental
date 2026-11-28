@@ -53,6 +53,9 @@ export type InvoiceFields = {
   owner_signature: boolean
   collect_payment: boolean // customer pays online (Square) before signing
   collect_percent: 50 | 100 // how much: the 50% deposit, or everything up front
+  collect_is_custom: boolean // pay a custom amount online instead of 50% / 100%
+  collect_custom: string // that amount in dollars as typed
+  collect_rest_note: string // how the rest is paid (e.g. a membership, e-Transfer)
   cash_payment: boolean // the customer will pay with cash (just a note on the invoice)
   security_deposit_cents: number // refundable security deposit, 0 = none; not part of the total
   security_online: boolean // the customer pays the security deposit through Square, before signing

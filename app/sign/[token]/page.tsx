@@ -6,7 +6,7 @@ import { documentHash, loadInvoiceDocByToken } from '@/lib/signing'
 import InvoiceView from '@/components/InvoiceView'
 import SignForm from '@/components/SignForm'
 import { syncPaymentForToken } from '@/lib/payment-sync'
-import { depositSummary, payLinkStale, remainingCents } from '@/lib/payment'
+import { depositSummary, isCustomUpfront, payLinkStale, remainingCents } from '@/lib/payment'
 import { formatMoney } from '@/lib/money'
 
 export const dynamic = 'force-dynamic'
@@ -94,9 +94,11 @@ export default async function SignPage({ params, searchParams }: { params: { tok
                   needsPayment ? (
                     <div className="rounded-2xl border-2 border-[#D4AF37] bg-white p-5 shadow-sm sm:p-6">
                       <p className="text-[11px] font-bold tracking-widest text-[#B8941F]">STEP 1 OF {stepsTotal}</p>
-                      <h2 className="mt-1 text-lg font-bold">{doc.collect_percent === 100 ? 'Pay in full' : 'Pay your deposit'}</h2>
+                      <h2 className="mt-1 text-lg font-bold">{isCustomUpfront(doc) ? 'Make your payment' : doc.collect_percent === 100 ? 'Pay in full' : 'Pay your deposit'}</h2>
                       <p className="mt-1 text-sm text-gray-600">
-                        {doc.collect_percent === 100
+                        {isCustomUpfront(doc)
+                          ? `Pay ${deposit.now} online now. The ${deposit.later}. `
+                          : doc.collect_percent === 100
                           ? `Your ${deposit.now} secures your date and covers the whole invoice. `
                           : `A ${deposit.now} secures your date. The ${deposit.later}. `}
                         You’ll return here to sign right after paying.
@@ -117,7 +119,7 @@ export default async function SignPage({ params, searchParams }: { params: { tok
                           href={doc.pay_url}
                           className="mt-4 flex h-14 w-full items-center justify-center rounded-xl bg-black text-base font-semibold text-white hover:bg-gray-800"
                         >
-                          Pay {formatMoney(doc.pay_amount_cents)}{doc.collect_percent === 100 ? '' : ' deposit'}
+                          Pay {formatMoney(doc.pay_amount_cents)}{doc.collect_percent === 100 || isCustomUpfront(doc) ? '' : ' deposit'}
                         </a>
                       ) : (
                         <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -128,7 +130,7 @@ export default async function SignPage({ params, searchParams }: { params: { tok
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
-                      <p className="font-bold">{doc.collect_percent === 100 ? 'Payment received' : 'Deposit received'}: {formatMoney(doc.paid_cents || doc.pay_amount_cents)}. Thank you!</p>
+                      <p className="font-bold">{doc.collect_percent === 100 || isCustomUpfront(doc) ? 'Payment received' : 'Deposit received'}: {formatMoney(doc.paid_cents || doc.pay_amount_cents)}. Thank you!</p>
                       <p className="mt-1 text-sm">{doc.collect_percent === 100 ? 'Your invoice is paid in full. ' : `The ${deposit.later}. `}Please sign below to finish.</p>
                     </div>
                   )
