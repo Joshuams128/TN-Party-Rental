@@ -11,18 +11,29 @@ export const upfrontCents = (totalCents: number, percent: 50 | 100): number => (
 // What the customer is asked to pay up front RIGHT NOW. Until it has been paid this always follows the invoice's current
 // total (so editing a sent invoice can never leave an old, wrong amount behind); once paid it is what was actually paid.
 export function upfrontDueCents(
-  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'totals'>
+  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'collect_custom_cents' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'totals'>
 ): number {
   if (doc.collect_payment && doc.paid_at) return doc.paid_cents || doc.pay_amount_cents
-  return upfrontCents(doc.totals.total, doc.collect_percent)
+  return upfrontAmountCents(doc)
 }
 
 // The Square link was made for an older total (the invoice was edited after it was sent). It must not be used:
 // the invoice has to be sent again, which makes a new link for the right amount.
 export function payLinkStale(
-  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'paid_at' | 'pay_amount_cents' | 'totals'>
+  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'collect_custom_cents' | 'paid_at' | 'pay_amount_cents' | 'totals'>
 ): boolean {
-  return doc.collect_payment && !doc.paid_at && doc.pay_amount_cents > 0 && doc.pay_amount_cents !== upfrontCents(doc.totals.total, doc.collect_percent)
+  return doc.collect_payment && !doc.paid_at && doc.pay_amount_cents > 0 && doc.pay_amount_cents !== upfrontAmountCents(doc)
+}
+
+// A custom amount paid online now, with the rest paid another way (a membership, e-Transfer, ...). A custom amount that
+// covers the whole invoice is just "pay in full".
+export const isCustomUpfront = (doc: Pick<InvoiceDoc, 'collect_custom_cents' | 'totals'>): boolean =>
+  doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total
+
+// The amount to collect online up front, from the invoice as it is NOW: a custom amount (never more than the total), or 50% / 100%.
+export function upfrontAmountCents(doc: Pick<InvoiceDoc, 'collect_percent' | 'collect_custom_cents' | 'totals'>): number {
+  if (doc.collect_custom_cents > 0) return Math.min(doc.collect_custom_cents, doc.totals.total)
+  return upfrontCents(doc.totals.total, doc.collect_percent)
 }
 
 export const balanceCents = (totalCents: number): number => totalCents - depositCents(totalCents)
@@ -43,11 +54,15 @@ export function formatLongDate(iso: string): string {
 }
 
 // One sentence describing what is due now and later, used on the page, PDF and emails.
-export function depositSummary(doc: Pick<InvoiceDoc, 'rental_start' | 'lines' | 'totals' | 'pay_amount_cents' | 'collect_percent' | 'collect_payment' | 'paid_at' | 'paid_cents'>): { now: string; later: string } {
+export function depositSummary(doc: Pick<InvoiceDoc, 'rental_start' | 'lines' | 'totals' | 'pay_amount_cents' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'collect_payment' | 'paid_at' | 'paid_cents'>): { now: string; later: string } {
   const now = upfrontDueCents(doc)
   const rest = doc.totals.total - now
   const due = balanceDueDate(doc)
-  if (doc.collect_percent === 100) return { now: `${formatMoney(now)} payment in full`, later: '' }
+  if (doc.collect_percent === 100 && !(doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total)) return { now: `${formatMoney(now)} payment in full`, later: '' }
+  if (doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total) {
+    const note = doc.collect_rest_note.trim()
+    return { now: `${formatMoney(now)} payment`, later: `${formatMoney(rest)} remaining${note ? `: ${note}` : ', paid another way'}` }
+  }
   return {
     now: `${formatMoney(now)} deposit (${DEPOSIT_PERCENT}%)`,
     later: `${formatMoney(rest)} balance, due ${due ? formatLongDate(due) + ' (7 days before your event)' : '7 days before your event'}`,
@@ -65,10 +80,19 @@ export const remainingCents = (doc: Pick<InvoiceDoc, 'totals' | 'collect_payment
 
 // The payment lines shown under an invoice's total (page, PDF): what was paid, what is due, what is left.
 export function paymentLines(
-  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments' | 'totals' | 'rental_start' | 'lines'>
+  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments' | 'totals' | 'rental_start' | 'lines'>
 ): { label: string; cents: number; strong?: boolean }[] {
   const out: { label: string; cents: number; strong?: boolean }[] = []
   const dep = upfrontDueCents(doc)
+  // A custom amount now, the rest paid another way (a membership, e-Transfer...): say how.
+  if (doc.collect_payment && doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total) {
+    const note = doc.collect_rest_note.trim()
+    const lines: { label: string; cents: number; strong?: boolean }[] = [{ label: doc.paid_at ? 'Payment received' : 'Payment due now', cents: dep, strong: true }]
+    for (const p of doc.payments) if (p.paid_at) lines.push({ label: `${p.label} paid`, cents: p.paid_cents || p.amount_cents, strong: true })
+    const left = Math.max(0, doc.totals.total - lines.reduce((s, l) => s + l.cents, 0))
+    lines.push(left > 0 ? { label: `Remaining${note ? ` (${note})` : ', paid another way'}`, cents: left } : { label: 'Paid in full', cents: 0 })
+    return lines
+  }
   // Paying everything up front: one line says it all.
   if (doc.collect_payment && doc.collect_percent === 100) {
     return [{ label: doc.paid_at ? 'Paid in full (100%)' : 'Payment due now (100%)', cents: dep, strong: true }]

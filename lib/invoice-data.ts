@@ -75,6 +75,8 @@ export type InvoiceDoc = {
   // Optional online deposit (Square), paid before the customer signs.
   collect_payment: boolean
   collect_percent: 50 | 100 // 100 = the whole invoice is paid up front
+  collect_custom_cents: number // > 0: a custom amount is paid online now (the rest is paid another way)
+  collect_rest_note: string // how the rest is paid, e.g. "membership with ABC Co."
   cash_payment: boolean // the customer will pay with cash
   security_deposit_cents: number // refundable, separate from the invoice total; 0 = none
   // Paid online through Square as its own payment (so it can be refunded on its own), before signing.
@@ -173,6 +175,8 @@ export async function loadInvoiceDoc(supabase: SupabaseClient, id: string): Prom
     terms_text: (inv.status === 'draft' ? settings.terms_text : inv.terms_text) ?? '',
     collect_payment: !!inv.collect_payment,
     collect_percent: Number(inv.collect_percent) === 100 ? 100 : 50,
+    collect_custom_cents: Number(inv.collect_custom_cents) > 0 ? Number(inv.collect_custom_cents) : 0,
+    collect_rest_note: inv.collect_rest_note ?? '',
     cash_payment: !!inv.cash_payment,
     security_deposit_cents: Number(inv.security_deposit_cents) || 0,
     security_online: !!inv.security_online && Number(inv.security_deposit_cents) > 0,

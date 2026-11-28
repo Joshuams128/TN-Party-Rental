@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { parseMoneyToCents } from '@/lib/money'
 
 const field = 'mt-1 min-h-[44px] w-full rounded-lg border border-gray-700 bg-gray-800 px-3 text-white placeholder-gray-500'
-const METHODS = ['e-Transfer', 'Cash', 'Card (in person)', 'Cheque', 'Other']
+const METHODS = ['e-Transfer', 'Cash', 'Card (in person)', 'Cheque', 'Membership / company credit', 'Other']
 
 // Records money received outside Square (e-Transfer, cash...), so the job's "received" and "still owing" stay right.
 export default function RecordPaymentForm({ invoiceId, defaultAmount, today }: { invoiceId: string; defaultAmount: string; today: string }) {

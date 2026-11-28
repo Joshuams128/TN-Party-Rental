@@ -6,7 +6,7 @@ import { formatMoney } from '@/lib/money'
 import SendPanel from '@/components/admin/SendPanel'
 import RestoreInvoiceButton from '@/components/admin/RestoreInvoiceButton'
 import { emailRoute } from '@/lib/sender'
-import { depositCents, payLinkStale, paidSoFarCents, remainingCents, upfrontDueCents } from '@/lib/payment'
+import { depositCents, isCustomUpfront, payLinkStale, paidSoFarCents, remainingCents, upfrontDueCents } from '@/lib/payment'
 import { invoiceStatusLabel } from '@/lib/invoice'
 
 export const dynamic = 'force-dynamic'
@@ -104,7 +104,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
                     restAmount: formatMoney(remainingCents(doc)),
                     restLabel: paidSoFarCents(doc) > 0 ? 'Remaining balance' : 'Full amount (100%)',
                     history: [
-                      ...(doc.collect_payment && doc.paid_at ? [{ text: `${doc.collect_percent === 100 ? 'Payment in full' : 'Deposit'} ${formatMoney(doc.paid_cents || doc.pay_amount_cents)} paid ${when(doc.paid_at)}`, paid: true }] : []),
+                      ...(doc.collect_payment && doc.paid_at ? [{ text: `${doc.collect_percent === 100 ? 'Payment in full' : isCustomUpfront(doc) ? 'Payment' : 'Deposit'} ${formatMoney(doc.paid_cents || doc.pay_amount_cents)} paid ${when(doc.paid_at)}`, paid: true }] : []),
                       ...doc.payments.map((p) =>
                         p.paid_at
                           ? { text: `${p.label} ${formatMoney(p.paid_cents || p.amount_cents)} paid ${when(p.paid_at)}`, paid: true }
@@ -118,7 +118,8 @@ export default async function ReviewPage({ params }: { params: { id: string } })
               doc.collect_payment
                 ? {
                     amount: formatMoney(upfrontDueCents(doc)),
-                    full: doc.collect_percent === 100,
+                    full: doc.collect_percent === 100 || isCustomUpfront(doc),
+                    custom: isCustomUpfront(doc),
                     paid: !!doc.paid_at,
                     paidOn: doc.paid_at ? new Date(doc.paid_at).toLocaleString('en-CA', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Toronto' }) : undefined,
                   }
