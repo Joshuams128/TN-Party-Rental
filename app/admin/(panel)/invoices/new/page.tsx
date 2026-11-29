@@ -36,6 +36,7 @@ export default async function NewInvoicePage() {
           collect_is_custom: false,
           collect_custom: '',
           collect_rest_note: '',
+          collect_rest_covered: false,
           cash_payment: false,
           security_deposit_cents: 0,
           security_online: false,

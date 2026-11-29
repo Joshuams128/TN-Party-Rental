@@ -70,6 +70,7 @@ export default async function EditInvoicePage({ params }: { params: { id: string
           collect_is_custom: Number(invoice.collect_custom_cents) > 0,
           collect_custom: Number(invoice.collect_custom_cents) > 0 ? (Number(invoice.collect_custom_cents) / 100).toFixed(2) : '',
           collect_rest_note: invoice.collect_rest_note ?? '',
+          collect_rest_covered: !!invoice.collect_rest_covered,
           cash_payment: !!invoice.cash_payment,
           security_deposit_cents: Number(invoice.security_deposit_cents) || 0,
           security_online: !!invoice.security_online,

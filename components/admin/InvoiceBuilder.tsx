@@ -70,6 +70,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
   const ownerSigTouched = useRef(initial.fields.owner_signature)
   const collectTouched = useRef(initial.fields.collect_payment)
   const percentTouched = useRef(initial.fields.collect_percent !== 50) // the column comes from a newer database update
+  const coveredTouched = useRef(initial.fields.collect_rest_covered) // 'rest is covered' is a newer column still
   const customTouched = useRef(initial.fields.collect_is_custom || !!initial.fields.collect_rest_note) // custom amount columns are newer too
   const cashTouched = useRef(initial.fields.cash_payment) // same idea: only written once cash is chosen
   const securityTouched = useRef(initial.fields.security_deposit_cents > 0)
@@ -139,6 +140,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
             collect_rest_note: f.collect_is_custom ? f.collect_rest_note.trim().slice(0, 100) : '',
           }
         : {}),
+      ...(coveredTouched.current ? { collect_rest_covered: f.collect_is_custom && f.collect_rest_covered } : {}),
       ...(cashTouched.current ? { cash_payment: f.cash_payment } : {}),
       ...(securityTouched.current ? { security_deposit_cents: f.security_deposit_cents } : {}),
       ...(securityOnlineTouched.current ? { security_online: f.security_online && f.security_deposit_cents > 0 } : {}),
@@ -885,7 +887,9 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                         const cents = parseMoneyToCents(fields.collect_custom) ?? 0
                         if (cents < 100) return <p className="text-xs text-amber-300">Enter at least $1.00.</p>
                         if (cents >= totals.total) return <p className="text-xs text-amber-300">That is the whole invoice ({formatMoney(totals.total)}). Choose “100% in full” instead.</p>
-                        return <p className="text-xs text-gray-400">Remaining after that: <strong>{formatMoney(totals.total - cents)}</strong></p>
+                        return fields.collect_rest_covered
+                          ? <p className="text-xs text-gray-400">The other <strong>{formatMoney(totals.total - cents)}</strong> shows as covered. Balance due: <strong>$0.00</strong>.</p>
+                          : <p className="text-xs text-gray-400">Remaining after that: <strong>{formatMoney(totals.total - cents)}</strong></p>
                       })()}
                       <label className="block text-xs text-gray-400">
                         How will the rest be paid? <span className="text-gray-500">(shown on the invoice)</span>
@@ -900,6 +904,21 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                           aria-label="How the rest will be paid"
                           className={input}
                         />
+                      </label>
+                      <label className="flex min-h-[44px] items-start gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={fields.collect_rest_covered}
+                          onChange={(e) => {
+                            coveredTouched.current = true
+                            setField('collect_rest_covered', e.target.checked)
+                          }}
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#D4AF37]"
+                        />
+                        <span>
+                          The rest is covered, nothing more to pay
+                          <span className="block text-xs text-gray-400">The invoice shows the rest as covered and the balance as $0.00 once they pay.</span>
+                        </span>
                       </label>
                     </div>
                   )}

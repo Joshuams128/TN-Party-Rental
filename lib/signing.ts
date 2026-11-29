@@ -38,7 +38,7 @@ export function documentHash(doc: InvoiceDoc): string {
     // The deposit the customer is told to pay is part of what they sign.
     ...(doc.collect_payment ? { deposit: doc.pay_amount_cents } : {}),
     // The cash note and security deposit are part of what the customer signs, but only when present.
-    ...(doc.collect_payment && doc.collect_custom_cents > 0 ? { custom: [doc.collect_custom_cents, doc.collect_rest_note] } : {}),
+    ...(doc.collect_payment && doc.collect_custom_cents > 0 ? { custom: [doc.collect_custom_cents, doc.collect_rest_note, ...(doc.collect_rest_covered ? [true] : [])] } : {}),
     ...(doc.cash_payment ? { cash: true } : {}),
     ...(doc.security_deposit_cents > 0 ? { security: doc.security_deposit_cents } : {}),
     ...(doc.security_online ? { securityOnline: true } : {}),
@@ -84,6 +84,7 @@ export async function loadInvoiceDocByToken(supabase: SupabaseClient, token: str
     collect_percent: Number(r.pay_amount_cents) > 0 && Number(r.pay_amount_cents) >= totals.total ? 100 : 50,
     collect_custom_cents: Number(r.collect_custom_cents) > 0 ? Number(r.collect_custom_cents) : 0,
     collect_rest_note: r.collect_rest_note ?? '',
+    collect_rest_covered: !!r.collect_rest_covered,
     pay_amount_cents: Number(r.pay_amount_cents) || 0,
     pay_url: r.pay_url ?? null,
     paid_at: r.paid_at ?? null,
