@@ -341,8 +341,7 @@ export const productDetails: ProductDetail[] = [
     pricingType: 'variants',
     variants: [
       { name: 'Standard Folding Chairs', price: '$2.00', image: '/images/secondary/standard-chair.png' },
-      { name: 'Spandex Chair Covers', price: '$3.00', image: '/images/secondary/SpandexChairCovers.png', description: 'Available in black or white.' },
-      { name: 'White Chair Covers', price: '$2.00', image: '/images/secondary/white-chair-cover.jpg', description: 'Stretch white chair cover with a smooth, fitted look.' },
+      { name: 'Spandex Chair Covers', price: '$2.00', image: '/images/secondary/SpandexChairCovers.png', description: 'Available in black or white.' },
       { name: 'Black Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/BlackChiavariChairs.jpg', description: 'Includes seat cushions.' },
       { name: 'Clear Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/ClearChiavariChairs.png', description: 'Includes seat cushions.' },
       { name: 'Gold Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/GoldChiavariChairs.png', description: 'Includes seat cushions.' },
