@@ -37,14 +37,27 @@ export default function CustomLineImage({ path, name = '', onChange }: Props) {
     setError('')
     setBusy(true)
     try {
-      const res = await fetch('/api/images/fetch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: link }) })
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? 'Couldn’t get that picture.')
-      const blob = await res.blob()
+      const text = link.trim()
+      let blob: Blob
+      if (text.startsWith('data:image/')) {
+        // Some Google results copy as the picture itself rather than a web address.
+        blob = await (await fetch(text)).blob()
+      } else {
+        const res = await fetch('/api/images/fetch', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: text }),
+          signal: AbortSignal.timeout(30000),
+        })
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? 'Couldn’t get that picture.')
+        blob = await res.blob()
+      }
       await save(new File([blob], 'photo', { type: blob.type }))
       setLink('')
       setOpen(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t get that picture.')
+      const timedOut = e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')
+      setError(timedOut ? 'That took too long. Try another picture.' : e instanceof Error ? e.message : 'Couldn’t get that picture.')
     } finally {
       setBusy(false)
     }
@@ -109,6 +122,7 @@ export default function CustomLineImage({ path, name = '', onChange }: Props) {
           <a href={searchUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-[44px] w-full items-center gap-2 rounded-lg bg-gray-800 px-3 text-sm text-white hover:bg-gray-700">
             <Search size={16} /> Search Google Images
           </a>
+          {error && <p role="alert" className="rounded-lg bg-red-950 p-2 text-xs text-red-300">{error}</p>}
           <div>
             <label className="block text-xs text-gray-400">
               Then paste the picture’s link here
@@ -128,7 +142,7 @@ export default function CustomLineImage({ path, name = '', onChange }: Props) {
           </div>
         </div>
       )}
-      {error && <p role="alert" className="absolute left-0 top-full z-10 mt-1 w-48 rounded bg-red-950 p-2 text-xs text-red-300">{error}</p>}
+      {error && !open && <p role="alert" className="absolute left-0 top-full z-10 mt-1 w-48 rounded bg-red-950 p-2 text-xs text-red-300">{error}</p>}
     </div>
   )
 }

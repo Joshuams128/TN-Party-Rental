@@ -33,7 +33,12 @@ async function get(url: URL, hops = 0): Promise<Response> {
   const res = await fetch(url, {
     redirect: 'manual',
     signal: AbortSignal.timeout(10000),
-    headers: { 'user-agent': 'Mozilla/5.0 (compatible; InvoicePhotoFetch/1.0)', accept: 'image/*,text/html;q=0.8' },
+    headers: {
+      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      accept: 'image/avif,image/webp,image/*,text/html;q=0.8',
+      // Many sites only hand their pictures to visitors coming from their own pages.
+      referer: url.origin + '/',
+    },
   })
   if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
     if (hops >= 3) throw new Error('Too many redirects.')
@@ -67,6 +72,14 @@ export async function POST(request: NextRequest) {
     url = new URL(raw)
   } catch {
     return fail('That doesn’t look like a link.')
+  }
+
+  // A Google Images link (…/imgres?imgurl=…) carries the real picture address inside it.
+  if (/(^|\.)google\.[a-z.]+$/i.test(url.hostname)) {
+    const inner = url.searchParams.get('imgurl') ?? (url.pathname === '/url' ? url.searchParams.get('url') : null)
+    if (inner) {
+      try { url = new URL(inner) } catch { /* keep the original */ }
+    }
   }
 
   try {
