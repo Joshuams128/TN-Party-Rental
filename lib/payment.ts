@@ -54,13 +54,14 @@ export function formatLongDate(iso: string): string {
 }
 
 // One sentence describing what is due now and later, used on the page, PDF and emails.
-export function depositSummary(doc: Pick<InvoiceDoc, 'rental_start' | 'lines' | 'totals' | 'pay_amount_cents' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'collect_payment' | 'paid_at' | 'paid_cents'>): { now: string; later: string } {
+export function depositSummary(doc: Pick<InvoiceDoc, 'rental_start' | 'lines' | 'totals' | 'pay_amount_cents' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'collect_payment' | 'paid_at' | 'paid_cents'> & Partial<Pick<InvoiceDoc, 'collect_rest_covered'>>): { now: string; later: string } {
   const now = upfrontDueCents(doc)
   const rest = doc.totals.total - now
   const due = balanceDueDate(doc)
   if (doc.collect_percent === 100 && !(doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total)) return { now: `${formatMoney(now)} payment in full`, later: '' }
   if (doc.collect_custom_cents > 0 && doc.collect_custom_cents < doc.totals.total) {
     const note = doc.collect_rest_note.trim()
+    if (doc.collect_rest_covered) return { now: `${formatMoney(now)} payment`, later: `${formatMoney(rest)} is covered${note ? ` by ${note}` : ''}, so nothing more is due` }
     return { now: `${formatMoney(now)} payment`, later: `${formatMoney(rest)} remaining${note ? `: ${note}` : ', paid another way'}` }
   }
   return {
@@ -75,12 +76,17 @@ export function paidSoFarCents(doc: Pick<InvoiceDoc, 'collect_payment' | 'paid_a
   return dep + doc.payments.reduce((s, p) => s + (p.paid_at ? p.paid_cents || p.amount_cents : 0), 0)
 }
 
-export const remainingCents = (doc: Pick<InvoiceDoc, 'totals' | 'collect_payment' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments'>): number =>
-  Math.max(0, doc.totals.total - paidSoFarCents(doc))
+// A custom amount was set and the owner marked the rest as covered (a membership, etc.): nothing more to collect.
+export const restCovered = (doc: Partial<Pick<InvoiceDoc, 'collect_rest_covered' | 'collect_custom_cents' | 'collect_payment'>> & Pick<InvoiceDoc, 'totals'>): boolean =>
+  !!doc.collect_payment && !!doc.collect_rest_covered && (doc.collect_custom_cents ?? 0) > 0 && (doc.collect_custom_cents ?? 0) < doc.totals.total
+
+export const remainingCents = (
+  doc: Pick<InvoiceDoc, 'totals' | 'collect_payment' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments'> & Partial<Pick<InvoiceDoc, 'collect_rest_covered' | 'collect_custom_cents'>>
+): number => (restCovered(doc) ? 0 : Math.max(0, doc.totals.total - paidSoFarCents(doc)))
 
 // The payment lines shown under an invoice's total (page, PDF): what was paid, what is due, what is left.
 export function paymentLines(
-  doc: Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments' | 'totals' | 'rental_start' | 'lines'>
+  doc: Partial<Pick<InvoiceDoc, 'collect_rest_covered'>> & Pick<InvoiceDoc, 'collect_payment' | 'collect_percent' | 'collect_custom_cents' | 'collect_rest_note' | 'paid_at' | 'paid_cents' | 'pay_amount_cents' | 'payments' | 'totals' | 'rental_start' | 'lines'>
 ): { label: string; cents: number; strong?: boolean }[] {
   const out: { label: string; cents: number; strong?: boolean }[] = []
   const dep = upfrontDueCents(doc)
@@ -90,6 +96,10 @@ export function paymentLines(
     const lines: { label: string; cents: number; strong?: boolean }[] = [{ label: doc.paid_at ? 'Payment received' : 'Payment due now', cents: dep, strong: true }]
     for (const p of doc.payments) if (p.paid_at) lines.push({ label: `${p.label} paid`, cents: p.paid_cents || p.amount_cents, strong: true })
     const left = Math.max(0, doc.totals.total - lines.reduce((s, l) => s + l.cents, 0))
+    if (doc.collect_rest_covered && left > 0) {
+      lines.push({ label: `Rest covered${note ? ` by ${note}` : ''}`, cents: left }, { label: 'Balance due', cents: 0, strong: true })
+      return lines
+    }
     lines.push(left > 0 ? { label: `Remaining${note ? ` (${note})` : ', paid another way'}`, cents: left } : { label: 'Paid in full', cents: 0 })
     return lines
   }

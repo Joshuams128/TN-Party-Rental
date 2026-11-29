@@ -16,7 +16,9 @@ const balanceWhen = (doc: InvoiceDoc) => {
 // "Step 1: pay ..., Step 2: sign" for invoices that collect payment online before signing.
 const upfrontSentence = (doc: InvoiceDoc) =>
   isCustomUpfront(doc)
-    ? `Step 1: pay ${formatMoney(depositFor(doc))} now. The remaining ${formatMoney(doc.totals.total - depositFor(doc))} ${doc.collect_rest_note ? `is paid this way: ${doc.collect_rest_note}` : 'is paid another way'}. Step 2: sign. Both are on the link below.`
+    ? doc.collect_rest_covered
+      ? `Step 1: pay ${formatMoney(depositFor(doc))} now. The other ${formatMoney(doc.totals.total - depositFor(doc))} is covered${doc.collect_rest_note ? ` by ${doc.collect_rest_note}` : ''}, so nothing more is due. Step 2: sign. Both are on the link below.`
+      : `Step 1: pay ${formatMoney(depositFor(doc))} now. The remaining ${formatMoney(doc.totals.total - depositFor(doc))} ${doc.collect_rest_note ? `is paid this way: ${doc.collect_rest_note}` : 'is paid another way'}. Step 2: sign. Both are on the link below.`
     : doc.collect_percent === 100
     ? `Step 1: pay the full amount, ${formatMoney(depositFor(doc))}. Step 2: sign. Both are on the link below.`
     : `Step 1: pay your ${formatMoney(depositFor(doc))} deposit (50%). Step 2: sign. Both are on the link below. The remaining ${formatMoney(doc.totals.total - depositFor(doc))} is due ${balanceWhen(doc)}.`
