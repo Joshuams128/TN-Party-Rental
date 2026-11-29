@@ -497,7 +497,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                   {l.item_id ? (
                     <ItemImage path={l.image_path} className="h-14 w-14" />
                   ) : (
-                    <CustomLineImage path={l.image_path} onChange={(image_path) => updateLine(l.key, { image_path })} />
+                    <CustomLineImage path={l.image_path} name={l.name} onChange={(image_path) => updateLine(l.key, { image_path })} />
                   )}
                   <div className="min-w-0 flex-1 basis-0">
                     {l.item_id ? (
