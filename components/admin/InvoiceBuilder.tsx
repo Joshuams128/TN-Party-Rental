@@ -325,6 +325,15 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
     ])
   }
 
+  // A ready-made line for the delivery & setup charge: she only types the amount. It is an ordinary line, so it is
+  // taxed, discounted, printed and tracked like everything else.
+  function addDeliveryFee() {
+    setLines((ls) => [
+      ...ls,
+      { key: crypto.randomUUID(), item_id: null, name: 'Delivery & setup fee', description: '', image_path: null, price: '', quantity: 1, ...blankDiscount, ...blankRental },
+    ])
+  }
+
   const updateLine = (key: string, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const removeLine = (key: string) => setLines((ls) => ls.filter((l) => l.key !== key))
@@ -763,9 +772,14 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
             </ul>
           )}
 
-          <button type="button" onClick={addCustom} className="mt-2 flex min-h-[44px] items-center gap-2 text-sm text-gray-300 hover:text-gold">
-            <PlusCircle size={16} /> Add a custom item
-          </button>
+          <div className="mt-2 flex flex-wrap gap-x-5">
+            <button type="button" onClick={addCustom} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-300 hover:text-gold">
+              <PlusCircle size={16} /> Add a custom item
+            </button>
+            <button type="button" onClick={addDeliveryFee} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-300 hover:text-gold">
+              <PlusCircle size={16} /> Add delivery &amp; setup fee
+            </button>
+          </div>
         </section>
 
         {/* Optional details */}
