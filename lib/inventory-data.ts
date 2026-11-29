@@ -342,6 +342,7 @@ export const productDetails: ProductDetail[] = [
     variants: [
       { name: 'Standard Folding Chairs', price: '$2.00', image: '/images/secondary/standard-chair.png' },
       { name: 'Spandex Chair Covers', price: '$3.00', image: '/images/secondary/SpandexChairCovers.png', description: 'Available in black or white.' },
+      { name: 'White Chair Covers', price: '$2.00', image: '/images/secondary/white-chair-cover.jpg', description: 'Stretch white chair cover with a smooth, fitted look.' },
       { name: 'Black Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/BlackChiavariChairs.jpg', description: 'Includes seat cushions.' },
       { name: 'Clear Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/ClearChiavariChairs.png', description: 'Includes seat cushions.' },
       { name: 'Gold Chiavari Chairs', price: '$8.00 each', image: '/images/secondary/GoldChiavariChairs.png', description: 'Includes seat cushions.' },
@@ -381,6 +382,7 @@ export const productDetails: ProductDetail[] = [
       { name: 'Rectangle Table Cloths (4 ft)', price: '$10.00', image: '/images/secondary/Rectangle-Table-Cloths.png' },
       { name: 'Rectangle Table Cloths (6 ft)', price: '$13.00', image: '/images/secondary/Rectangle-Table-Cloths.png' },
       { name: 'Rectangle Table Cloths (8 ft)', price: '$16.00', image: '/images/secondary/Rectangle-Table-Cloths.png' },
+      { name: 'White Stretch Table Cloth', price: '$10.00', image: '/images/secondary/white-table-cover.jpg', description: 'Fitted white stretch tablecloth for rectangle tables.' },
       { name: 'Cylinder Decor Tables', price: '$50.00', image: '/images/secondary/CylinderDecorTables.png', description: 'Available in blue, white, pink, or gold.' },
     ],
     features: [
@@ -390,6 +392,23 @@ export const productDetails: ProductDetail[] = [
       'Folding tables',
     ],
     note: 'All prices in CAD. HST extra. Inquire about your choice of colour in the form as well.',
+  },
+
+  // ─── TABLEWARE ────────────────────────────────────────────────────────────
+  {
+    slug: 'tableware',
+    name: 'Tableware',
+    description:
+      'Charger plates and food risers to dress up your tables and buffet.',
+    category: 'tableware',
+    image: '/images/secondary/charger-plates.jpg',
+    pricingType: 'variants',
+    variants: [
+      { name: 'Charger Plates', price: '$2.00', image: '/images/secondary/charger-plates.jpg', description: 'Clear glass-look charger plate with a beaded rim.' },
+      { name: 'Food Risers', price: '$10.00', image: '/images/secondary/food-risers-white.jpg', description: 'White food risers in a range of heights and sizes for buffets and dessert tables.' },
+    ],
+    features: ['Charger plates', 'Food risers', 'Buffet & dessert tables'],
+    note: 'All prices in CAD. HST extra.',
   },
 
   // --- GLOW FURNITURE --------------------------------------------------------
