@@ -472,7 +472,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
               />
             </label>
             <label className="block text-sm font-medium sm:col-span-2">
-              Home address <span className="font-normal text-gray-400">(optional, for your records)</span>
+              Home address <span className="font-normal text-gray-400">(optional)</span>
               <textarea
                 value={fields.customer_home_address}
                 onChange={(e) => {
