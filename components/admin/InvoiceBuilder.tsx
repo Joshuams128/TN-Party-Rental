@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, ChevronUp, Minus, Plus, PlusCircle, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Minus, Plus, PlusCircle, Trash2, Truck, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { formatMoney, parseMoneyToCents } from '@/lib/money'
 import { pruneOrphanCustomers } from '@/lib/customers'
@@ -39,6 +39,8 @@ type Props = {
 }
 
 const input = 'mt-1 min-h-[44px] w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-white placeholder-gray-500'
+// A selectable option box: highlighted in gold when chosen.
+const tile = (on: boolean) => `rounded-xl border p-3 ${on ? 'border-gold bg-gold/5' : 'border-gray-700'}`
 const card = 'rounded-xl border border-gray-800 bg-gray-900 p-4 sm:p-5'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
@@ -54,9 +56,6 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [saveError, setSaveError] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [showDetails, setShowDetails] = useState(
-    !!(initial.fields.due_date || initial.fields.notes || initial.fields.discount)
-  )
 
   // Latest values for the async saver (state captured in closures would be stale).
   const latest = useRef({ fields, lines, invoiceId })
@@ -519,7 +518,10 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                 const discountNow = !!(discountOpen[l.key] || l.discountName || Number(l.discountValue) > 0)
                 return (
                 // Phone: photo + name + remove on one row, quantity / price / total on the next. Desktop: a single row.
-                <li key={l.key} className="py-4 sm:py-3">
+                <li key={l.key} className={`py-4 sm:py-3 ${!l.item_id && /^delivery/i.test(l.name.trim()) ? 'rounded-lg border-l-4 border-gold bg-gold/5 pl-3' : ''}`}>
+                  {!l.item_id && /^delivery/i.test(l.name.trim()) && (
+                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-gold"><Truck size={14} /> DELIVERY &amp; SETUP</p>
+                  )}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-y-0">
                   {l.item_id ? (
                     <ItemImage path={l.image_path} className="h-14 w-14" />
@@ -788,96 +790,119 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
             </ul>
           )}
 
-          <div className="mt-2 flex flex-wrap gap-x-5">
-            <button type="button" onClick={addCustom} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-300 hover:text-gold">
-              <PlusCircle size={16} /> Add a custom item
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={addCustom} className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-gray-700 px-4 text-sm font-medium text-gray-200 hover:border-gold hover:text-gold">
+              <PlusCircle size={18} /> Add a custom item
             </button>
-            <button type="button" onClick={addDeliveryFee} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-300 hover:text-gold">
-              <PlusCircle size={16} /> Add delivery &amp; setup fee
+            <button type="button" onClick={addDeliveryFee} className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-gold bg-gold/10 px-4 text-sm font-semibold text-gold hover:bg-gold/20">
+              <Truck size={18} /> Add delivery &amp; setup fee
             </button>
           </div>
         </section>
 
-        {/* Optional details */}
+        {/* Invoice details */}
         <section className={card}>
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Details</h2>
+          <h2 className="font-semibold">Invoice details</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-medium">
+              Invoice date
+              <input type="date" value={fields.issue_date} onChange={(e) => setField('issue_date', e.target.value)} className={input} />
+            </label>
+            <label className="block text-sm font-medium">
+              Due date <span className="font-normal text-gray-400">(optional)</span>
+              <input type="date" value={fields.due_date} onChange={(e) => setField('due_date', e.target.value)} className={input} />
+            </label>
+            <label className="block text-sm font-medium">
+              Discount <span className="font-normal text-gray-400">(optional)</span>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                <input inputMode="decimal" value={fields.discount} onChange={(e) => setField('discount', e.target.value)} className={`${input} pl-7`} placeholder="0.00" />
+              </div>
+            </label>
+            <div className="hidden sm:block" />
+            <label className="block text-sm font-medium sm:col-span-2">
+              Notes <span className="font-normal text-gray-400">(optional, shown on the invoice)</span>
+              <textarea value={fields.notes} onChange={(e) => setField('notes', e.target.value)} rows={3} className={input} placeholder="Event date, delivery details, thank-you message…" />
+            </label>
+          </div>
+          <div className="mt-4 space-y-1 border-t border-gray-800 pt-3">
             <label className="flex min-h-[44px] items-center gap-3 text-sm">
               <input type="checkbox" checked={fields.apply_tax} onChange={(e) => setField('apply_tax', e.target.checked)} className="h-5 w-5 accent-[#D4AF37]" />
               Charge {taxLabel} ({taxRate}%)
             </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={fields.owner_signature}
+                onChange={(e) => {
+                  ownerSigTouched.current = true
+                  setField('owner_signature', e.target.checked)
+                }}
+                className="h-5 w-5 accent-[#D4AF37]"
+              />
+              <span>Include my signature <span className="text-gray-400">(save it once under Settings. The customer always signs online.)</span></span>
+            </label>
           </div>
-          <label className="mt-3 block text-sm font-medium">
-            Invoice date
-            <input type="date" value={fields.issue_date} onChange={(e) => setField('issue_date', e.target.value)} className={`${input} sm:w-56`} />
-          </label>
+        </section>
 
-          <label className="mt-2 flex min-h-[44px] items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={fields.owner_signature}
-              onChange={(e) => {
-                ownerSigTouched.current = true
-                setField('owner_signature', e.target.checked)
-              }}
-              className="h-5 w-5 accent-[#D4AF37]"
-            />
-            <span>Include my signature <span className="text-gray-400">(save it once under Settings. The customer always signs online.)</span></span>
-          </label>
-
-          {/* How the customer pays: just sign, pay online (Square) first, or cash (a note on the invoice). */}
-          <fieldset className="mt-3 space-y-1">
-            <legend className="mb-1 text-sm font-medium">Payment</legend>
-            <label className="flex min-h-[44px] items-start gap-3 py-2 text-sm">
+        {/* How the customer pays: just sign, pay online (Square) first, or cash (a note on the invoice). */}
+        <section className={card}>
+          <h2 className="font-semibold">Payment</h2>
+          <p className="mb-3 text-xs text-gray-400">Choose how the customer pays.</p>
+          <fieldset className="space-y-2">
+            <legend className="sr-only">How the customer pays</legend>
+            <label className={`${tile(payMode === 'none')} flex min-h-[44px] cursor-pointer items-start gap-3`}>
               <input type="radio" name="payMode" checked={payMode === 'none'} onChange={() => setPayMode('none')} className="mt-0.5 h-5 w-5 shrink-0 accent-[#D4AF37]" />
-              <span>
+              <span className="text-sm">
                 Signing only
                 <span className="block text-xs text-gray-400">The customer just signs. Nothing is collected here.</span>
               </span>
             </label>
-            <label className="flex min-h-[44px] items-start gap-3 py-2 text-sm">
-              <input type="radio" name="payMode" checked={payMode === 'online'} onChange={() => setPayMode('online')} className="mt-0.5 h-5 w-5 shrink-0 accent-[#D4AF37]" />
-              <span>
-                Collect payment online <span className="text-gray-400">(Square)</span>
-                <span className="block text-xs text-gray-400">The customer pays first, then signs.</span>
-              </span>
-            </label>
-            {payMode === 'online' && (
-              <div className="mb-1 ml-8 space-y-1">
-                <label className="flex min-h-[44px] items-center gap-3 text-sm">
-                  <input
-                    type="radio"
-                    name="collectPercent"
-                    checked={!fields.collect_is_custom && fields.collect_percent === 50}
-                    onChange={() => {
-                      percentTouched.current = true
-                      customTouched.current = customTouched.current || false
-                      setFields((f) => ({ ...f, collect_percent: 50, collect_is_custom: false }))
-                    }}
-                    className="h-5 w-5 accent-[#D4AF37]"
-                  />
-                  <span>
-                    50% deposit: <strong>{formatMoney(depositCents(totals.total))}</strong> now
-                    <span className="block text-xs text-gray-400">The other {formatMoney(totals.total - depositCents(totals.total))} is due 7 days before the event.</span>
-                  </span>
-                </label>
-                <label className="flex min-h-[44px] items-center gap-3 text-sm">
-                  <input
-                    type="radio"
-                    name="collectPercent"
-                    checked={!fields.collect_is_custom && fields.collect_percent === 100}
-                    onChange={() => {
-                      percentTouched.current = true
-                      setFields((f) => ({ ...f, collect_percent: 100, collect_is_custom: false }))
-                    }}
-                    className="h-5 w-5 accent-[#D4AF37]"
-                  />
-                  <span>
-                    100% in full: <strong>{formatMoney(totals.total)}</strong> now
-                    <span className="block text-xs text-gray-400">Nothing left to pay afterwards.</span>
-                  </span>
-                </label>
-                <div className="space-y-2">
+
+            <div className={tile(payMode === 'online')}>
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
+                <input type="radio" name="payMode" checked={payMode === 'online'} onChange={() => setPayMode('online')} className="mt-0.5 h-5 w-5 shrink-0 accent-[#D4AF37]" />
+                <span className="text-sm">
+                  Collect payment online <span className="text-gray-400">(Square)</span>
+                  <span className="block text-xs text-gray-400">The customer pays first, then signs.</span>
+                </span>
+              </label>
+              {payMode === 'online' && (
+                <div className="mt-3 space-y-2 border-t border-gray-800 pt-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-gray-400">How much now?</p>
+                  <label className={`${tile(!fields.collect_is_custom && fields.collect_percent === 50)} flex min-h-[44px] cursor-pointer items-center gap-3`}>
+                    <input
+                      type="radio"
+                      name="collectPercent"
+                      checked={!fields.collect_is_custom && fields.collect_percent === 50}
+                      onChange={() => {
+                        percentTouched.current = true
+                        setFields((f) => ({ ...f, collect_percent: 50, collect_is_custom: false }))
+                      }}
+                      className="h-5 w-5 accent-[#D4AF37]"
+                    />
+                    <span className="text-sm">
+                      50% deposit: <strong>{formatMoney(depositCents(totals.total))}</strong> now
+                      <span className="block text-xs text-gray-400">The other {formatMoney(totals.total - depositCents(totals.total))} is due 7 days before the event.</span>
+                    </span>
+                  </label>
+                  <label className={`${tile(!fields.collect_is_custom && fields.collect_percent === 100)} flex min-h-[44px] cursor-pointer items-center gap-3`}>
+                    <input
+                      type="radio"
+                      name="collectPercent"
+                      checked={!fields.collect_is_custom && fields.collect_percent === 100}
+                      onChange={() => {
+                        percentTouched.current = true
+                        setFields((f) => ({ ...f, collect_percent: 100, collect_is_custom: false }))
+                      }}
+                      className="h-5 w-5 accent-[#D4AF37]"
+                    />
+                    <span className="text-sm">
+                      100% in full: <strong>{formatMoney(totals.total)}</strong> now
+                      <span className="block text-xs text-gray-400">Nothing left to pay afterwards.</span>
+                    </span>
+                  </label>
+                  <div className={tile(fields.collect_is_custom)}>
                   <label className="flex min-h-[44px] items-center gap-3 text-sm">
                     <input
                       type="radio"
@@ -953,19 +978,25 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                     </div>
                   )}
                 </div>
-              </div>
-            )}
-            <label className="flex min-h-[44px] items-start gap-3 py-2 text-sm">
+                </div>
+              )}
+            </div>
+
+            <label className={`${tile(payMode === 'cash')} flex min-h-[44px] cursor-pointer items-start gap-3`}>
               <input type="radio" name="payMode" checked={payMode === 'cash'} onChange={() => setPayMode('cash')} className="mt-0.5 h-5 w-5 shrink-0 accent-[#D4AF37]" />
-              <span>
+              <span className="text-sm">
                 Customer will pay with cash
                 <span className="block text-xs text-gray-400">Noted on the invoice. Nothing is charged online.</span>
               </span>
             </label>
           </fieldset>
+        </section>
 
-          <label className="mt-2 block text-sm font-medium">
-            Security deposit <span className="font-normal text-gray-400">(refundable, not part of the total)</span>
+        {/* Refundable security deposit */}
+        <section className={card}>
+          <h2 className="font-semibold">Security deposit</h2>
+          <label className="mt-3 block text-sm font-medium">
+            Amount <span className="font-normal text-gray-400">(refundable, not part of the total)</span>
             <select
               value={fields.security_deposit_cents}
               onChange={(e) => {
@@ -973,7 +1004,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                 const cents = Number(e.target.value)
                 setFields((f) => ({ ...f, security_deposit_cents: cents, security_online: cents > 0 ? f.security_online : false }))
               }}
-              className={`${input} sm:w-72`}
+              className={`${input} block sm:w-72`}
             >
               <option value={0}>None</option>
               {securityOptions.map((t) => (
@@ -1004,29 +1035,6 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
             </label>
           )}
 
-          {!showDetails ? (
-            <button type="button" onClick={() => setShowDetails(true)} className="mt-2 min-h-[44px] text-sm text-gray-300 hover:text-gold">
-              + Add due date, discount, or notes
-            </button>
-          ) : (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-medium">
-                Due date <span className="font-normal text-gray-400">(optional)</span>
-                <input type="date" value={fields.due_date} onChange={(e) => setField('due_date', e.target.value)} className={input} />
-              </label>
-              <label className="block text-sm font-medium">
-                Discount <span className="font-normal text-gray-400">(optional)</span>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-                  <input inputMode="decimal" value={fields.discount} onChange={(e) => setField('discount', e.target.value)} className={`${input} pl-7`} placeholder="0.00" />
-                </div>
-              </label>
-              <label className="block text-sm font-medium sm:col-span-2">
-                Notes <span className="font-normal text-gray-400">(optional, shown on the invoice)</span>
-                <textarea value={fields.notes} onChange={(e) => setField('notes', e.target.value)} rows={3} className={input} placeholder="Event date, delivery details, thank-you message…" />
-              </label>
-            </div>
-          )}
         </section>
 
         <button type="button" onClick={deleteDraft} className="flex min-h-[44px] items-center gap-1 text-sm text-gray-400 hover:text-red-400">
