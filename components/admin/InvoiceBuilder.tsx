@@ -75,6 +75,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
   const cashTouched = useRef(initial.fields.cash_payment) // same idea: only written once cash is chosen
   const securityTouched = useRef(initial.fields.security_deposit_cents > 0)
   const securityOnlineTouched = useRef(initial.fields.security_online) // only written once 'pay online' is chosen
+  const homeTouched = useRef(!!initial.fields.customer_home_address) // the home address column comes from a newer database update
   const phoneTouched = useRef(!!initial.fields.customer_phone) // the phone column comes from a newer database update
   // Same idea for the rental period and line discounts: columns from newer migrations are only written once used.
   const knownUpdatedAt = useRef<string | null>(initial.updatedAt)
@@ -123,6 +124,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
       customer_name: name,
       customer_email: email,
       ...(phoneTouched.current ? { customer_phone: f.customer_phone.trim() } : {}),
+      ...(homeTouched.current ? { customer_home_address: f.customer_home_address.trim() } : {}),
       customer_address: f.customer_address.trim(),
       issue_date: f.issue_date,
       due_date: f.due_date || null,
@@ -467,6 +469,20 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                 }}
                 className={input}
                 placeholder="(416) 555-0100"
+              />
+            </label>
+            <label className="block text-sm font-medium sm:col-span-2">
+              Home address <span className="font-normal text-gray-400">(optional, for your records)</span>
+              <textarea
+                value={fields.customer_home_address}
+                onChange={(e) => {
+                  homeTouched.current = true
+                  setField('customer_home_address', e.target.value)
+                }}
+                rows={2}
+                autoComplete="off"
+                className={input}
+                placeholder="Customer’s home address"
               />
             </label>
             <label className="block text-sm font-medium sm:col-span-2">

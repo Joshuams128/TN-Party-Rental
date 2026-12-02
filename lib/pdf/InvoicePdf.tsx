@@ -109,6 +109,12 @@ export default function InvoicePdf({ doc, logo, thumbs, customerSignature, owner
               <Text style={[s.line, s.strong]}>{doc.customer_name || ' '}</Text>
               {!!doc.customer_email && <Text style={s.line}>{doc.customer_email}</Text>}
               {!!doc.customer_phone && <Text style={s.line}>{doc.customer_phone}</Text>}
+              {!!doc.customer_home_address.trim() && (
+                <View style={{ marginTop: 6 }}>
+                  <Text style={[s.line, s.muted]}>Home address:</Text>
+                  {textLines(doc.customer_home_address).map((l, i) => <Text key={i} style={s.line}>{l}</Text>)}
+                </View>
+              )}
               {!!doc.customer_address.trim() && (
                 <View style={{ marginTop: 6 }}>
                   <Text style={[s.line, s.muted]}>Event location:</Text>

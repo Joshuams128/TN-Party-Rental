@@ -26,7 +26,7 @@ export function documentHash(doc: InvoiceDoc): string {
   const canonical = JSON.stringify({
     number: doc.number,
     // The phone number is only part of the fingerprint when there is one, so older invoices keep their hash.
-    customer: [doc.customer_name, doc.customer_email, doc.customer_address, ...(doc.customer_phone ? [doc.customer_phone] : [])],
+    customer: [doc.customer_name, doc.customer_email, doc.customer_address, ...(doc.customer_phone ? [doc.customer_phone] : []), ...(doc.customer_home_address ? [doc.customer_home_address] : [])],
     dates: [doc.issue_date, doc.due_date],
     rental: [doc.rental_start, doc.rental_end],
     notes: doc.notes,
@@ -65,6 +65,7 @@ export async function loadInvoiceDocByToken(supabase: SupabaseClient, token: str
     customer_email: r.customer_email,
     customer_phone: r.customer_phone ?? '',
     customer_address: r.customer_address,
+    customer_home_address: r.customer_home_address ?? '',
     issue_date: r.issue_date,
     due_date: r.due_date,
     rental_start: toInputValue(r.rental_start) || null,

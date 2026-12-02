@@ -64,6 +64,7 @@ export type InvoiceDoc = {
   customer_email: string
   customer_phone: string
   customer_address: string // the event location
+  customer_home_address: string
   issue_date: string
   due_date: string | null
   rental_start: string | null // 'YYYY-MM-DDTHH:mm'
@@ -166,6 +167,7 @@ export async function loadInvoiceDoc(supabase: SupabaseClient, id: string): Prom
     customer_email: inv.customer_email,
     customer_phone: inv.customer_phone ?? '',
     customer_address: inv.customer_address,
+    customer_home_address: inv.customer_home_address ?? '',
     issue_date: inv.issue_date,
     due_date: inv.due_date,
     rental_start: toInputValue(inv.rental_start) || null,

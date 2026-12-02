@@ -57,6 +57,7 @@ export default async function EditInvoicePage({ params }: { params: { id: string
           customer_email: invoice.customer_email,
           customer_phone: invoice.customer_phone ?? '',
           customer_address: invoice.customer_address,
+          customer_home_address: invoice.customer_home_address ?? '',
           rental_start: toInputValue(invoice.rental_start),
           rental_end: toInputValue(invoice.rental_end),
           issue_date: invoice.issue_date,

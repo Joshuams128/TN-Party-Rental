@@ -31,6 +31,12 @@ export default function InvoiceView({ doc }: { doc: InvoiceDoc }) {
           <p className="mb-1 text-[11px] font-bold tracking-widest text-[#B8941F]">BILL TO</p>
           <p className="font-semibold">{doc.customer_name}</p>
           {doc.customer_phone && <p>{doc.customer_phone}</p>}
+          {doc.customer_home_address.trim() && (
+            <div className="mt-2">
+              <p className="text-gray-500">Home address:</p>
+              {lines(doc.customer_home_address).map((l, i) => <p key={i}>{l}</p>)}
+            </div>
+          )}
           {doc.customer_address.trim() && (
             <div className="mt-2">
               <p className="text-gray-500">Event location:</p>
