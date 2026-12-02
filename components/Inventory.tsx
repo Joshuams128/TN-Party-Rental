@@ -1,6 +1,6 @@
 'use client'
 
-import { Tent, Armchair, Sparkles, Gift, X, Palette, Package, Menu, Baby, Fence } from 'lucide-react';
+import { Tent, Armchair, Sparkles, Gift, X, Palette, Package, Menu, Baby, Fence, Utensils } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -13,6 +13,7 @@ const categories = [
   { id: 'decor', name: 'Decor', icon: Palette },
   { id: 'structures', name: 'Structures', icon: Tent },
   { id: 'furniture', name: 'Furniture', icon: Armchair },
+  { id: 'tableware', name: 'Tableware', icon: Utensils },
   { id: 'kids-furniture', name: 'Kids Furniture', icon: Baby },
   { id: 'glow-furniture', name: 'Glow Furniture', icon: Sparkles },
   { id: 'fences-privacy', name: 'Fences & Privacy', icon: Fence },
@@ -128,6 +129,16 @@ export const inventoryItems = [
     description: 'Elegant seating options including chiavari, folding, throne, and lounge furniture',
     features: ['Chiavari chairs', 'Throne chairs', 'Folding chairs', 'Lounge seating'],
     image: '/images/Chairs_and_Seating_Image.png',
+    featured: false
+  },
+  {
+    id: 22,
+    slug: 'tableware',
+    category: 'tableware',
+    name: 'Tableware',
+    description: 'Charger plates and food risers to dress up your tables and buffet',
+    features: ['Charger plates', 'Food risers', 'Buffet & dessert tables'],
+    image: '/images/secondary/charger-plates.jpg',
     featured: false
   },
   {

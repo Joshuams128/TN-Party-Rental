@@ -43,6 +43,7 @@ export type InvoiceFields = {
   customer_email: string
   customer_phone: string
   customer_address: string // the event location
+  customer_home_address: string // the customer's own home address, for the owner's records
   rental_start: string // 'YYYY-MM-DDTHH:mm' local time, '' if not set
   rental_end: string
   issue_date: string

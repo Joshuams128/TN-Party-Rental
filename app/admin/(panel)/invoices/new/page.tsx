@@ -23,6 +23,7 @@ export default async function NewInvoicePage() {
           customer_email: '',
           customer_phone: '',
           customer_address: '',
+          customer_home_address: '',
           rental_start: '',
           rental_end: '',
           issue_date: todayISO(),
