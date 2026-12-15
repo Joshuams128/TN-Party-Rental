@@ -16,6 +16,7 @@ import type { Item } from '@/lib/items'
 import ItemImage from './ItemImage'
 import CustomLineImage from './CustomLineImage'
 import ItemPicker from './ItemPicker'
+import { EXTRA_HOUR_PRICE, MAX_EXTRA_HOURS, extraHoursLineAfter, isPhotoBoothLine, withCustomExtra, withExtraHours } from '@/lib/extra-hours'
 
 // Thrown when the invoice was saved by someone/something else since this page loaded.
 class ConflictError extends Error {}
@@ -97,6 +98,7 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
   const [discountOpen, setDiscountOpen] = useState<Record<string, boolean>>({})
   const [rentalOpen, setRentalOpen] = useState<Record<string, boolean>>({})
   const [secondOpen, setSecondOpen] = useState<Record<string, boolean>>({})
+  const [customHoursOpen, setCustomHoursOpen] = useState<Record<string, boolean>>({})
 
   const persist = useCallback(async () => {
     const { fields: f, lines: ls, invoiceId: currentId } = latest.current
@@ -337,7 +339,21 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
 
   const updateLine = (key: string, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
-  const removeLine = (key: string) => setLines((ls) => ls.filter((l) => l.key !== key))
+  // Removing a photo booth also removes its extra hours line right below it.
+  const removeLine = (key: string) =>
+    setLines((ls) => {
+      const i = ls.findIndex((l) => l.key === key)
+      const extra = i >= 0 && isPhotoBoothLine(ls[i]) ? extraHoursLineAfter(ls, i) : undefined
+      return ls.filter((l) => l.key !== key && l.key !== extra?.key)
+    })
+  const setExtraHours = (boothKey: string, hours: number) => {
+    setCustomHoursOpen((o) => ({ ...o, [boothKey]: false }))
+    setLines((ls) => withExtraHours(ls, boothKey, hours, () => crypto.randomUUID()))
+  }
+  const setCustomExtra = (boothKey: string, price: string) => {
+    setCustomHoursOpen((o) => ({ ...o, [boothKey]: true }))
+    setLines((ls) => withCustomExtra(ls, boothKey, price, () => crypto.randomUUID()))
+  }
   // Swap a line with its neighbour: the order here is the order customers see on the invoice, PDF and emails.
   const moveLine = (key: string, dir: -1 | 1) =>
     setLines((ls) => {
@@ -512,7 +528,13 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
             <p className="py-8 text-center text-sm text-gray-400">Search above to add items to this invoice.</p>
           ) : (
             <ul className="mt-4 divide-y divide-gray-800">
-              {lines.map((l) => {
+              {lines.map((l, idx) => {
+                const booth = isPhotoBoothLine(l)
+                const extraLine = booth ? extraHoursLineAfter(lines, idx) : undefined
+                const extraHours = extraLine?.quantity ?? 0
+                const hourCents = parseMoneyToCents(EXTRA_HOUR_PRICE) ?? 0
+                // Custom: chosen from the list, or an extra time line whose price is not the usual hourly rate.
+                const customExtra = !!extraLine && (!!customHoursOpen[l.key] || parseMoneyToCents(extraLine.price) !== hourCents)
                 const rentalNow = !!(rentalOpen[l.key] || l.rentalStart || l.rentalEnd)
                 const second = !!(secondOpen[l.key] || l.rentalStart2 || l.rentalEnd2)
                 const discountNow = !!(discountOpen[l.key] || l.discountName || Number(l.discountValue) > 0)
@@ -581,6 +603,45 @@ export default function InvoiceBuilder({ items, customers, taxLabel, taxRate, se
                   </label>
                   <span className="ml-auto min-w-[4.5rem] text-right font-semibold sm:ml-0 sm:w-24">{formatMoney(lineTotalCents(l))}</span>
                   </div>
+
+                  {/* Photo booths: pick extra hours beyond the 2-hour rental (or a custom amount); added as a line right below. */}
+                  {booth && (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:ml-[68px]">
+                      <label htmlFor={`extra-${l.key}`} className="font-medium text-gray-300">Extra hours</label>
+                      <select
+                        id={`extra-${l.key}`}
+                        value={customExtra ? 'custom' : String(extraHours)}
+                        onChange={(e) =>
+                          e.target.value === 'custom' ? setCustomExtra(l.key, extraLine ? (((parseMoneyToCents(extraLine.price) ?? 0) * extraLine.quantity) / 100).toFixed(2) : '') : setExtraHours(l.key, Number(e.target.value))
+                        }
+                        className="h-11 rounded-lg border border-gray-700 bg-gray-800 px-3 text-white"
+                      >
+                        <option value="0">None (2-hour rental)</option>
+                        {Array.from({ length: Math.max(MAX_EXTRA_HOURS, customExtra ? 0 : extraHours) }, (_, k) => k + 1).map((h) => (
+                          <option key={h} value={h}>
+                            {h} extra hour{h === 1 ? '' : 's'} (+{formatMoney(h * hourCents)})
+                          </option>
+                        ))}
+                        <option value="custom">Custom amount</option>
+                      </select>
+                      {customExtra && extraLine ? (
+                        <label className="relative">
+                          <span className="sr-only">Custom amount for extra time</span>
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                          <input
+                            inputMode="decimal"
+                            value={extraLine.quantity === 1 ? extraLine.price : ((parseMoneyToCents(extraLine.price) ?? 0) * extraLine.quantity / 100).toFixed(2)}
+                            onChange={(e) => setCustomExtra(l.key, e.target.value)}
+                            placeholder="0.00"
+                            autoFocus={!extraLine.price}
+                            className="h-11 w-28 rounded-lg border border-gray-700 bg-gray-800 pl-6 pr-3 text-right text-white"
+                          />
+                        </label>
+                      ) : (
+                        <span className="text-xs text-gray-500">{formatMoney(hourCents)} per hour</span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Optional discount on just this item or service, with a name the customer sees. */}
                   {rentalNow && (
