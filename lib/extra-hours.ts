@@ -23,13 +23,22 @@ export function extraHoursLineAfter(lines: Line[], i: number): Line | undefined 
   return next.name.trim().toLowerCase() === extraHoursName(booth.name).toLowerCase() ? next : undefined
 }
 
+// A custom amount for extra time (e.g. half an hour, or a special price): one line, quantity 1, at the amount typed.
+export function withCustomExtra(lines: Line[], boothKey: string, price: string, newKey: () => string): Line[] {
+  const i = lines.findIndex((l) => l.key === boothKey)
+  if (i < 0) return lines
+  const withLine = extraHoursLineAfter(lines, i) ? lines : withExtraHours(lines, boothKey, 1, newKey)
+  const extra = extraHoursLineAfter(withLine, i)!
+  return withLine.map((l) => (l.key === extra.key ? { ...l, quantity: 1, price } : l))
+}
+
 // Set the booth's extra hours: 0 removes the line, otherwise it is added under the booth or its hours updated.
 export function withExtraHours(lines: Line[], boothKey: string, hours: number, newKey: () => string): Line[] {
   const i = lines.findIndex((l) => l.key === boothKey)
   if (i < 0) return lines
   const existing = extraHoursLineAfter(lines, i)
   if (hours <= 0) return existing ? lines.filter((l) => l.key !== existing.key) : lines
-  if (existing) return lines.map((l) => (l.key === existing.key ? { ...l, quantity: hours } : l))
+  if (existing) return lines.map((l) => (l.key === existing.key ? { ...l, quantity: hours, price: EXTRA_HOUR_PRICE } : l))
   const booth = lines[i]
   const extra: Line = {
     key: newKey(),
