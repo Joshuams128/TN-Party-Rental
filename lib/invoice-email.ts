@@ -5,7 +5,7 @@ import { itemImageUrl } from '@/lib/items'
 import { discountLabel, discountSignChar, rowDiscountCents, rowPriceAfterDiscountCents } from '@/lib/invoice'
 import { rentalSummary, type InvoiceDoc } from '@/lib/invoice-data'
 import { keyPoints } from '@/lib/terms'
-import { balanceDueDate, extraPaymentNotes, formatLongDate, isCustomUpfront, upfrontDueCents } from '@/lib/payment'
+import { balanceDueDate, extraPaymentNotes, formatLongDate, isCustomUpfront, remainingCents, upfrontDueCents } from '@/lib/payment'
 
 const depositFor = (doc: InvoiceDoc) => upfrontDueCents(doc)
 const balanceWhen = (doc: InvoiceDoc) => {
@@ -17,7 +17,7 @@ const balanceWhen = (doc: InvoiceDoc) => {
 // the email thanks them for it instead of asking for it a second time.
 const paidSentence = (doc: InvoiceDoc) => {
   const paid = depositFor(doc)
-  const rest = Math.max(0, doc.totals.total - paid)
+  const rest = remainingCents(doc) // counts the deposit and any payment requests already paid
   const what = doc.collect_percent === 100 || isCustomUpfront(doc) ? `payment of ${formatMoney(paid)}` : `${formatMoney(paid)} deposit`
   const restText =
     rest < 1

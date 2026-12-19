@@ -23,6 +23,8 @@ export async function POST(_request: Request, { params }: { params: { id: string
       signer_ip: null,
       signer_user_agent: null,
       signed_hash: null,
+      // A new signing link is made when it is sent again, so the old link can't sign it mid-edit.
+      sign_token: null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', params.id)
