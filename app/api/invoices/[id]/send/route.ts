@@ -146,9 +146,18 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
   const sentAt = new Date().toISOString()
   // Keep a log line for every send, so the invoice page can list them all. Best effort: the email already went out.
-  const { error: logErr } = await owner.supabase
-    .from('invoice_sends')
-    .insert({ invoice_id: doc.id, sent_at: sentAt, to_email: to, updated: isUpdatedInvoice(doc) })
+  // An invoice sent before the log existed only knows its latest send (invoices.sent_at, about to be overwritten),
+  // so that send is logged first and stays in the list.
+  const [{ count: logged }, { data: prev }] = await Promise.all([
+    owner.supabase.from('invoice_sends').select('id', { count: 'exact', head: true }).eq('invoice_id', doc.id),
+    owner.supabase.from('invoices').select('sent_at').eq('id', doc.id).maybeSingle(),
+  ])
+  const prevSentAt = (prev as { sent_at: string | null } | null)?.sent_at ?? null
+  const rows = [
+    ...(logged === 0 && prevSentAt ? [{ invoice_id: doc.id, sent_at: prevSentAt, to_email: '', updated: false }] : []),
+    { invoice_id: doc.id, sent_at: sentAt, to_email: to, updated: isUpdatedInvoice(doc) },
+  ]
+  const { error: logErr } = await owner.supabase.from('invoice_sends').insert(rows)
   if (logErr) console.error('Could not log the invoice send:', logErr)
 
   const { error: dbErr } = await owner.supabase
