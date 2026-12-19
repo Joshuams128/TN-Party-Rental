@@ -13,9 +13,28 @@ const balanceWhen = (doc: InvoiceDoc) => {
   return d ? `${formatLongDate(d)} (7 days before your event)` : '7 days before your event'
 }
 
+// When the payment was already made (e.g. a signed invoice that was changed and sent to sign again),
+// the email thanks them for it instead of asking for it a second time.
+const paidSentence = (doc: InvoiceDoc) => {
+  const paid = depositFor(doc)
+  const rest = Math.max(0, doc.totals.total - paid)
+  const what = doc.collect_percent === 100 || isCustomUpfront(doc) ? `payment of ${formatMoney(paid)}` : `${formatMoney(paid)} deposit`
+  const restText =
+    rest < 1
+      ? ''
+      : isCustomUpfront(doc)
+      ? doc.collect_rest_covered
+        ? ` The other ${formatMoney(rest)} is covered${doc.collect_rest_note ? ` by ${doc.collect_rest_note}` : ''}, so nothing more is due.`
+        : ` The remaining ${formatMoney(rest)} ${doc.collect_rest_note ? `is paid this way: ${doc.collect_rest_note}` : 'is paid another way'}.`
+      : ` The remaining ${formatMoney(rest)} is due ${balanceWhen(doc)}.`
+  return `We've received your ${what}, thank you. Please sign the updated invoice at the link below.${restText}`
+}
+
 // "Step 1: pay ..., Step 2: sign" for invoices that collect payment online before signing.
 const upfrontSentence = (doc: InvoiceDoc) =>
-  isCustomUpfront(doc)
+  doc.paid_at
+    ? paidSentence(doc)
+    : isCustomUpfront(doc)
     ? doc.collect_rest_covered
       ? `Step 1: pay ${formatMoney(depositFor(doc))} now. The other ${formatMoney(doc.totals.total - depositFor(doc))} is covered${doc.collect_rest_note ? ` by ${doc.collect_rest_note}` : ''}, so nothing more is due. Step 2: sign. Both are on the link below.`
       : `Step 1: pay ${formatMoney(depositFor(doc))} now. The remaining ${formatMoney(doc.totals.total - depositFor(doc))} ${doc.collect_rest_note ? `is paid this way: ${doc.collect_rest_note}` : 'is paid another way'}. Step 2: sign. Both are on the link below.`
