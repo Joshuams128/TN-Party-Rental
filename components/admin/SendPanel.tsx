@@ -38,6 +38,24 @@ export default function SendPanel({ invoiceId, number, status, signedBy, signedO
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
   const [payConfirm, setPayConfirm] = useState(false)
+  const [reopenConfirm, setReopenConfirm] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const [reopenError, setReopenError] = useState('')
+
+  async function reopen() {
+    setReopening(true)
+    setReopenError('')
+    try {
+      const res = await fetch(`/api/invoices/${invoiceId}/reopen`, { method: 'POST' })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.message || 'Could not reopen the invoice.')
+      router.push(`/admin/invoices/${invoiceId}`)
+      router.refresh()
+    } catch (e) {
+      setReopenError(e instanceof Error ? e.message : 'Could not reopen the invoice.')
+      setReopening(false)
+    }
+  }
   const [paySending, setPaySending] = useState(false)
   const [payDone, setPayDone] = useState(false)
   const [payError, setPayError] = useState('')
@@ -93,8 +111,30 @@ export default function SendPanel({ invoiceId, number, status, signedBy, signedO
             {statusLabel && statusLabel !== 'Signed' ? statusLabel : `Signed by ${signedBy}`}
           </p>
           <p className="mt-1 text-sm text-green-300">
-            {statusLabel && statusLabel !== 'Signed' ? `Signed by ${signedBy}, ` : ''}{signedOn?.replace(/\.$/, '')}. A signed copy was emailed to you and the customer. It can no longer be edited or resent.
+            {statusLabel && statusLabel !== 'Signed' ? `Signed by ${signedBy}, ` : ''}{signedOn?.replace(/\.$/, '')}. A signed copy was emailed to you and the customer.
           </p>
+          {!reopenConfirm ? (
+            <button
+              onClick={() => setReopenConfirm(true)}
+              className="mt-3 flex min-h-[44px] items-center gap-2 text-sm font-semibold text-gold hover:underline"
+            >
+              <Pencil size={14} /> Change and send again
+            </button>
+          ) : (
+            <div className="mt-3 space-y-3 rounded-lg border border-gray-700 bg-gray-900 p-3 text-sm text-gray-200">
+              <p>
+                This clears {signedBy}&apos;s signature so you can change the invoice. Then send it again and they sign the new version.
+                Anything already paid stays recorded and counts toward the new total.
+              </p>
+              <div className="flex gap-2">
+                <button onClick={reopen} disabled={reopening} className="flex-1 rounded-lg bg-gold px-4 py-2.5 font-semibold text-black hover:bg-gold-dark disabled:opacity-60">
+                  {reopening ? 'Opening…' : 'Yes, reopen it'}
+                </button>
+                <button onClick={() => setReopenConfirm(false)} disabled={reopening} className="rounded-lg px-4 py-2.5 text-gray-300 hover:bg-gray-800">Cancel</button>
+              </div>
+              {reopenError && <p className="text-red-400">{reopenError}</p>}
+            </div>
+          )}
         </div>
       ) : alreadySent ? (
         <p className="flex items-center gap-2 text-green-400">
