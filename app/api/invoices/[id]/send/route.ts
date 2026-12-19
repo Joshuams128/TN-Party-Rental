@@ -3,7 +3,7 @@ import { Resend } from 'resend'
 import { requireOwner } from '@/lib/auth'
 import { loadInvoiceDoc } from '@/lib/invoice-data'
 import { buildInvoicePdf } from '@/lib/pdf/build'
-import { invoiceEmailHtml, invoiceEmailText, invoiceSubject } from '@/lib/invoice-email'
+import { invoiceEmailHtml, invoiceEmailText, invoiceSubject, isUpdatedInvoice } from '@/lib/invoice-email'
 import { newSignToken, requestOrigin, signUrl } from '@/lib/signing'
 import { EMAIL_RE, emailRoute, friendlySendError } from '@/lib/sender'
 import { termsPlaceholders } from '@/lib/terms'
@@ -144,9 +144,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return fail(friendlySendError(error.message, route.fromAddress), 502)
   }
 
+  const sentAt = new Date().toISOString()
+  // Keep a log line for every send, so the invoice page can list them all. Best effort: the email already went out.
+  const { error: logErr } = await owner.supabase
+    .from('invoice_sends')
+    .insert({ invoice_id: doc.id, sent_at: sentAt, to_email: to, updated: isUpdatedInvoice(doc) })
+  if (logErr) console.error('Could not log the invoice send:', logErr)
+
   const { error: dbErr } = await owner.supabase
     .from('invoices')
-    .update({ status: 'sent', sent_at: new Date().toISOString() })
+    .update({ status: 'sent', sent_at: sentAt })
     .eq('id', doc.id)
   if (dbErr) {
     // The email already went out; say so rather than implying it failed.

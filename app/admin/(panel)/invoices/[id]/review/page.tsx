@@ -16,8 +16,20 @@ const when = (iso: string) => `on ${new Date(iso).toLocaleString('en-CA', { date
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default async function ReviewPage({ params }: { params: { id: string } }) {
-  const doc = await loadInvoiceDoc(createClient(), params.id)
+  const supabase = createClient()
+  const [doc, sendRows, lastSent] = await Promise.all([
+    loadInvoiceDoc(supabase, params.id),
+    // Best effort: the send log comes from a newer database update (0021).
+    supabase.from('invoice_sends').select('sent_at, to_email, updated').eq('invoice_id', params.id).order('sent_at'),
+    supabase.from('invoices').select('sent_at').eq('id', params.id).maybeSingle(),
+  ])
   if (!doc) notFound()
+  const logged = (sendRows.data ?? []) as { sent_at: string; to_email: string; updated: boolean }[]
+  // Invoices sent before the log existed only know their latest send.
+  const lastSentAt = (lastSent.data as { sent_at: string | null } | null)?.sent_at ?? null
+  const sends = (logged.length > 0 ? logged : lastSentAt ? [{ sent_at: lastSentAt, to_email: '', updated: false }] : []).map((r) => ({
+    text: `${r.updated ? 'Updated invoice sent' : 'Sent'}${r.to_email ? ` to ${r.to_email}` : ''} ${when(r.sent_at)}`,
+  }))
 
   const problems: string[] = []
   if (!doc.customer_name.trim()) problems.push('Customer name is missing.')
@@ -77,6 +89,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
             from={emailRoute(doc.settings).fromAddress}
             replyTo={doc.settings.email}
             problems={problems}
+            sends={sends}
             security={
               doc.security_deposit_cents > 0
                 ? {
