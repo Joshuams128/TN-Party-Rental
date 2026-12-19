@@ -16,7 +16,8 @@ const balanceWhen = (doc: InvoiceDoc) => {
 // An invoice whose online payment is already made is being sent again after a change (a signed invoice that
 // was reopened). The email then says it was updated, thanks them for the payment and gives the balance,
 // instead of asking for the payment a second time.
-const isUpdate = (doc: InvoiceDoc) => doc.collect_payment && !!doc.paid_at
+export const isUpdatedInvoice = (doc: Pick<InvoiceDoc, 'collect_payment' | 'paid_at'>): boolean => doc.collect_payment && !!doc.paid_at
+const isUpdate = isUpdatedInvoice
 
 const paidSentence = (doc: InvoiceDoc) => {
   const paid = depositFor(doc)

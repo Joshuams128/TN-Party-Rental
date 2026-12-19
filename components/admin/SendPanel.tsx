@@ -17,6 +17,7 @@ type Props = {
   replyTo: string
   problems: string[] // reasons sending is blocked
   deposit?: { amount: string; paid: boolean; paidOn?: string; full?: boolean; custom?: boolean } // set when this invoice collects payment online (full = 100%)
+  sends?: { text: string }[] // every time the invoice was emailed to the customer, oldest first
   outdatedLink?: boolean // the invoice was edited after it was sent: its payment link is for an older amount
   statusLabel?: string // e.g. "Deposit paid & signed"
   // The refundable security deposit, when the invoice has one.
@@ -31,7 +32,7 @@ type Props = {
   }
 }
 
-export default function SendPanel({ invoiceId, number, status, signedBy, signedOn, to, from, replyTo, problems, deposit, statusLabel, request, security, outdatedLink }: Props) {
+export default function SendPanel({ invoiceId, number, status, signedBy, signedOn, to, from, replyTo, problems, deposit, statusLabel, request, security, outdatedLink, sends = [] }: Props) {
   const router = useRouter()
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
@@ -144,6 +145,16 @@ export default function SendPanel({ invoiceId, number, status, signedBy, signedO
             : `${sent ? 'Sent!' : 'Sent.'} Waiting for the customer to sign.`}
         </p>
       ) : null}
+
+      {sends.length > 0 && (
+        <ul className="space-y-2">
+          {sends.map((s, i) => (
+            <li key={i} className="flex items-start gap-2 rounded-lg bg-green-950 p-3 text-sm text-green-200">
+              <Send size={14} className="mt-0.5 shrink-0" /> {s.text}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {deposit && (alreadySent || signed) && deposit.paid && (
         <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">
